@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Google 地图机场三字码 · 本地测试</title>
+<style>body{font:16px/1.5 system-ui;margin:2rem} h1{font-weight:500} li{line-height:1.8}</style>
+<div role="main" aria-label="羽田空港">
+  <div><div class="zvLtDc"></div><h1 class="DUwDvf lfPIob">羽田空港<span class="G0bp3e"></span></h1></div>
+  <button class="DkEaL" jsaction="pane.wfvdle28.category">国際空港</button>
+</div>
+<p id="status">正在测试…</p><ol></ol>
+<script src="../GoogleMaps-IATA/GoogleMaps-IATA.user.js"></script>
+<script>
+(async () => {
+  const h = document.querySelector('h1'), category = document.querySelector('button');
+  const originalTail = h.lastElementChild;
+  let total = 0, failed = 0;
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  function check(title, expected = title, actual = h.textContent) {
+    const ok = actual === expected && h.contains(originalTail);
+    const li = document.createElement('li');
+    total++;
+    if (!ok) failed++;
+    li.textContent = (ok ? '通过 ' : '失败 ') + title + ' → ' + actual + (ok ? '' : ' 预期 ' + expected);
+    document.querySelector('ol').append(li);
+  }
+  const hnd = '!3d35.5482964!4d139.7779951';
+  async function place(title, type, data = '', code = '') {
+    history.replaceState(null, '', '#/maps/place/' + title + '/@35.5476839,139.7787882,15z/data=' + data);
+    h.firstChild.data = title;
+    category.textContent = type;
+    await wait(260);
+    check(title, code ? title + ' (' + code + ')' : title);
+  }
+  const plain = () => h.querySelector('[data-gmaps-iata]')?.childElementCount === 0 ? '纯文本' : '异常';
+  check('首次加载', '羽田空港 (HND)');
+  check('机场代码不含链接', '纯文本', plain());
+  const authority = document.createElement('a');
+  authority.dataset.itemId = 'authority';
+  authority.href = 'https://example.org/airport';
+  category.after(authority);
+  await wait(260);
+  check('即使地图提供网址也不添加链接', '纯文本', plain());
+  await place('成田国際空港', '国際空港', '!3d35.768!4d140.389', 'NRT');
+  check('切换后仍为普通文本', '纯文本', plain());
+  authority.remove();
+  await place('関西国際空港', '国際空港', '', 'KIX');
+  await place('羽田空港第3ターミナル駅', '駅', hnd);
+  await place('羽田空港', '地域', hnd);
+  await place('Haneda Airport Hotel', 'Hotel', hnd);
+  await place('羽田空港', '国際空港', hnd, 'HND');
+  for (const name of ['羽田空港(HND)', '羽田空港（HND）', '羽田空港 (HND)']) {
+    h.firstChild.data = name;
+    await wait(260);
+    check(name, '羽田空港 (HND)');
+    check('已有代码不含链接', '纯文本', plain());
+  }
+  await place('东京羽田机场', '国际机场', '', 'HND');
+  await place('Haneda Airport', 'International airport', '', 'HND');
+  await place('San Francisco International Airport', 'International airport', '', 'SFO');
+  await place('法兰克福机场', '国际机场', '!3d50.027!4d8.558', 'FRA');
+  await place('ロサンゼルス国際空港', '国際空港', '!3d33.942!4d-118.407', 'LAX');
+  await place('小松空港', '空港', '!3d36.393!4d136.407', 'KMQ');
+  await place('未知空港', '空港');
+  await place('未知空港', '空港', '!3d0!4d0');
+  await place('空港', '空港', hnd, 'HND');
+  history.replaceState(null, '', '#!3d35.768!4d140.389');
+  await wait(950);
+  check('只改变地点坐标', '空港 (NRT)');
+  await place('東京タワー', '展望台', hnd);
+  await place('羽田空港', '国際空港', hnd, 'HND');
+  h.querySelector('[data-gmaps-iata]')?.remove();
+  await wait(300);
+  check('地图重新渲染', '羽田空港 (HND)');
+  check('重新渲染后不含链接', '纯文本', plain());
+  document.querySelector('#status').textContent = '测试完成，共 ' + total + ' 项，失败 ' + failed + ' 项。';
+})();
+</script>
